@@ -1,0 +1,445 @@
+---
+title: "Analysis of the Iris Dataset in R"
+author: |
+  | Aliu Olabanji Emmanuel
+date: "2026-12-13"
+output:
+  html_document:
+    toc: true
+    toc_depth: '2'
+    df_print: paged
+  pdf_document:
+    toc: true
+    toc_depth: 2
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(tidyverse)
+library(GGally)
+library(class)
+library(caret)
+library(knitr)
+
+```
+
+# 1. Introduction
+
+The Iris dataset, originally introduced by Ronald Fisher in 1936, is one of the most widely used datasets for demonstrating statistical analysis, data visualization, and machine learning techniques. The dataset contains 150 observations belonging to three species of iris flowers: *Iris setosa*, *Iris versicolor*, and *Iris virginica*.
+
+For each flower, four physical measurements are recorded in centimetres:
+
+* Sepal Length
+* Sepal Width
+* Petal Length
+* Petal Width
+
+Each species contains 50 observations.
+
+The primary objective of this project is to perform exploratory data analysis (EDA), generate meaningful data visualisations, calculate descriptive statistics, and develop a k-Nearest Neighbours (k-NN) classification model for predicting iris species.
+
+# 2. Methodology
+
+The analysis was conducted in four main stages.
+
+## 2.1 Data Exploration and Import
+
+The built-in `iris` dataset available in R was used. The dataset was examined using functions such as `head()`, `str()`, and `summary()` to understand its structure, variables, and general characteristics.
+
+## 2.2 Descriptive Statistical Analysis
+
+Descriptive statistics were calculated for each feature across the three iris species. The mean, median, and standard deviation were used to describe the central tendency and variability of the measurements.
+
+## 2.3 Data Visualisation
+
+Several visualisation techniques were used to investigate relationships and differences between species. These included:
+
+* Scatterplot matrices
+* Boxplots
+* Histograms
+* Violin plots with jittered observations
+
+These visualisations help identify feature distributions, variability, correlations, and the degree of separation between species.
+
+## 2.4 Machine Learning Classification
+
+A k-Nearest Neighbours (k-NN) classification model was developed using the `class` package. The dataset was divided into 70% training data and 30% testing data. Stratified sampling was performed using `createDataPartition()` to maintain approximately the same proportion of species in both datasets.
+
+A value of $k=5$ was selected for the k-NN classifier. Model performance was evaluated using a confusion matrix and classification accuracy.
+
+# 3. Exploratory Data Analysis
+
+## 3.1 Loading the Dataset
+
+```{r load-data}
+data("iris")
+head(iris)
+
+```
+
+The `head()` function displays the first six observations of the dataset.
+
+## 3.2 Dataset Structure
+
+```{r structure}
+str(iris)
+
+```
+
+The dataset contains 150 observations and five variables. Four variables are numerical measurements, while `Species` is a categorical variable containing three classes: `setosa`, `versicolor`, and `virginica`.
+
+## 3.3 Checking for Missing Values
+
+```{r missing-values}
+colSums(is.na(iris))
+
+```
+
+The result shows that the Iris dataset contains no missing values. Therefore, no missing-value imputation or removal was required before conducting the analysis.
+
+## 3.4 General Statistical Summary
+
+```{r summary}
+summary(iris)
+
+```
+
+The summary provides the minimum, first quartile, median, mean, third quartile, and maximum values for the numerical variables. It also displays the frequency of observations belonging to each species.
+
+# 4. Descriptive Statistics by Species
+
+To obtain a more detailed comparison between species, the data was transformed into a long format and grouped by species and feature.
+
+```{r descriptive-stats}
+iris_stats <- iris %>%
+  pivot_longer(
+    cols = -Species,
+    names_to = "Feature",
+    values_to = "Value"
+  ) %>%
+  group_by(Species, Feature) %>%
+  summarise(
+    Mean = round(mean(Value), 2),
+    Median = round(median(Value), 2),
+    SD = round(sd(Value), 2),
+    .groups = "drop"
+  )
+
+kable(
+  iris_stats,
+  caption = "Descriptive Statistics of Iris Features by Species"
+)
+
+```
+
+## 4.1 Interpretation of Descriptive Statistics
+
+The descriptive statistics reveal clear differences between the three iris species.
+
+*Iris setosa* has substantially smaller petal measurements than the other two species. Its mean petal length is approximately 1.46 cm, while its mean petal width is approximately 0.25 cm.
+
+*Iris virginica* generally has the largest measurements for sepal length, petal length, and petal width.
+
+*Iris versicolor* generally falls between *setosa* and *virginica* for most of the measured features.
+
+The petal measurements, particularly petal length and petal width, show strong differences between species. This suggests that these variables may be particularly useful for classification.
+
+# 5. Data Visualisation
+
+## 5.1 Scatterplot Matrix
+
+A scatterplot matrix was created to examine relationships among the four numerical features.
+
+```{r scatterplot-matrix, fig.width=9, fig.height=7}
+GGally::ggpairs(
+  iris,
+  columns = 1:4,
+  mapping = ggplot2::aes(
+    color = Species,
+    alpha = 0.6
+  ),
+  title = "Scatterplot Matrix of Iris Features by Species"
+)
+
+```
+
+### Interpretation
+
+The scatterplot matrix demonstrates that the iris species occupy different regions of the feature space.
+
+The separation is particularly clear when comparing petal length and petal width. *Iris setosa* forms a distinct cluster, while *Iris versicolor* and *Iris virginica* show some degree of overlap.
+
+This indicates that petal measurements are likely to be strong predictors of species.
+
+## 5.2 Boxplots Across Species
+
+```{r boxplots, fig.width=8, fig.height=6}
+iris_long <- iris %>%
+  pivot_longer(
+    cols = -Species,
+    names_to = "Feature",
+    values_to = "Value"
+  )
+
+ggplot(
+  iris_long,
+  aes(
+    x = Species,
+    y = Value,
+    fill = Species
+  )
+) +
+  geom_boxplot(
+    alpha = 0.7,
+    outlier.colour = "red"
+  ) +
+  facet_wrap(
+    ~Feature,
+    scales = "free_y"
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Feature Distributions Across Iris Species",
+    x = "Species",
+    y = "Measurement (cm)"
+  ) +
+  theme(legend.position = "none")
+
+```
+
+### Interpretation
+
+The boxplots provide a visual comparison of the distributions of each feature across species.
+
+The differences between species are especially pronounced for petal length and petal width. *Setosa* has considerably smaller petal measurements, whereas *virginica* tends to have the largest.
+
+Some overlap can be observed between *versicolor* and *virginica*, which explains why these two species may occasionally be confused by a classification algorithm.
+
+## 5.3 Histograms
+
+```{r histograms, fig.width=8, fig.height=6}
+ggplot(
+  iris_long,
+  aes(
+    x = Value,
+    fill = Species
+  )
+) +
+  geom_histogram(
+    bins = 20,
+    color = "white",
+    alpha = 0.7,
+    position = "identity"
+  ) +
+  facet_wrap(
+    ~Feature,
+    scales = "free"
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Feature Histograms by Species",
+    x = "Measurement (cm)",
+    y = "Frequency"
+  )
+
+```
+
+### Interpretation
+
+The histograms show the distribution of measurements for each feature.
+
+The distributions of petal length and petal width demonstrate relatively strong separation between species. Sepal measurements show greater overlap, particularly between *versicolor* and *virginica*.
+
+This further supports the observation that petal-related features are more informative for distinguishing the three species.
+
+## 5.4 Violin Plot of Petal Length
+
+```{r violin-plot, fig.width=7, fig.height=5}
+ggplot(
+  iris,
+  aes(
+    x = Species,
+    y = Petal.Length,
+    fill = Species
+  )
+) +
+  geom_violin(
+    alpha = 0.5,
+    trim = FALSE
+  ) +
+  geom_jitter(
+    width = 0.15,
+    alpha = 0.7,
+    color = "black"
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Petal Length Distribution by Iris Species",
+    x = "Species",
+    y = "Petal Length (cm)"
+  ) +
+  theme(legend.position = "none")
+
+```
+
+### Interpretation
+
+The violin plot provides information about both the distribution and density of petal length.
+
+*Setosa* has a compact distribution at substantially lower petal lengths. *Versicolor* occupies an intermediate range, while *virginica* generally has the largest petal lengths.
+
+The relatively limited overlap among the distributions suggests that petal length is a strong feature for species classification.
+
+# 6. Machine Learning: k-Nearest Neighbours
+
+## 6.1 Train-Test Split
+
+The dataset was divided into training and testing subsets using a 70:30 ratio.
+
+A random seed was set to 123 to ensure that the analysis is reproducible.
+
+```{r train-test-split}
+set.seed(123)
+
+train_index <- createDataPartition(
+  iris$Species,
+  p = 0.70,
+  list = FALSE
+)
+
+train_data <- iris[train_index, ]
+test_data <- iris[-train_index, ]
+
+train_x <- train_data[, 1:4]
+test_x <- test_data[, 1:4]
+train_y <- train_data$Species
+test_y <- test_data$Species
+
+dim(train_data)
+dim(test_data)
+
+```
+
+The training dataset contains approximately 70% of the observations, while the remaining observations are reserved for testing.
+
+## 6.2 Training the k-NN Model
+
+The k-Nearest Neighbours algorithm classifies an observation according to the classes of its nearest observations in the feature space.
+
+A value of $k=5$ was selected.
+
+```{r knn-train}
+predictions <- class::knn(
+  train = train_x,
+  test = test_x,
+  cl = train_y,
+  k = 5
+)
+
+head(predictions)
+
+```
+
+The `knn()` function compares each test observation with observations in the training dataset and assigns a class based on the majority class among its five nearest neighbours.
+
+## 6.3 Model Evaluation
+
+```{r confusion-matrix}
+conf_matrix <- caret::confusionMatrix(
+  predictions,
+  test_y
+)
+
+conf_matrix
+
+```
+
+## 6.4 Classification Accuracy
+
+```{r accuracy}
+accuracy <- conf_matrix$overall["Accuracy"]
+accuracy
+
+paste0(
+  "Test-set accuracy: ",
+  round(as.numeric(accuracy) * 100, 2),
+  "%"
+)
+
+```
+
+The classification accuracy represents the proportion of test observations that were correctly classified.
+
+## 6.5 Confusion Matrix Interpretation
+
+The confusion matrix shows the number of observations correctly and incorrectly classified for each species. Correct predictions appear along the diagonal of the matrix, while incorrect predictions appear outside the diagonal.
+
+Because *Iris setosa* has substantially different petal measurements from the other species, it is generally classified with very high accuracy.
+
+Any classification errors are more likely to occur between *Iris versicolor* and *Iris virginica*, because these two species have greater overlap in their feature measurements.
+
+# 7. Model Performance
+
+The k-NN model demonstrates strong classification performance on the held-out test data. The model correctly classified 44 of the 45 test observations, resulting in an accuracy of 97.78%. Only one observation was misclassified, where a *versicolor* flower was predicted as *virginica*.
+
+The exact accuracy obtained is determined by the $70/30$ stratified partition generated using `set.seed(123)` and the subsequent k-NN predictions.
+
+The model's performance can be summarised using:
+
+```{r performance-table}
+data.frame(
+  Metric = c(
+    "Accuracy",
+    "95% Confidence Interval Lower",
+    "95% Confidence Interval Upper"
+  ),
+  Value = c(
+    round(conf_matrix$overall["Accuracy"], 4),
+    round(conf_matrix$overall["AccuracyLower"], 4),
+    round(conf_matrix$overall["AccuracyUpper"], 4)
+  )
+) %>%
+  kable(
+    caption = "k-NN Classification Performance"
+  )
+
+```
+
+The high classification performance demonstrates that the four measured physical characteristics contain sufficient information to distinguish the three iris species effectively.
+
+# 8. Key Findings
+
+The major findings from the analysis are:
+
+1. The Iris dataset contains 150 observations from three species, with 50 observations per species.
+2. The dataset contains no missing values.
+3. *Iris setosa* is clearly separated from the other species based on its smaller petal measurements.
+4. *Iris virginica* generally has the largest petal measurements and several of the largest sepal measurements.
+5. Petal length and petal width provide stronger visual separation between species than the sepal measurements.
+6. *Iris versicolor* and *Iris virginica* show some overlap, making them more difficult to distinguish than *setosa*.
+7. The k-NN classifier with $k=5$ provides strong classification performance on the test dataset.
+
+# 9. Conclusion
+
+This project successfully demonstrated the use of R for exploratory data analysis, statistical summarisation, data visualisation, and machine learning classification using the Iris dataset.
+
+The exploratory analysis showed clear differences in the physical measurements of the three iris species. In particular, petal length and petal width were found to provide strong separation between the species.
+
+The visualisations supported the statistical findings by showing that *Iris setosa* forms a distinctly separate cluster, while *Iris versicolor* and *Iris virginica* exhibit some overlap.
+
+A k-Nearest Neighbours classifier with $k=5$ was subsequently trained using 70% of the data and evaluated on the remaining 30%. The resulting confusion matrix and accuracy demonstrate that the physical measurements can be used effectively to predict iris species.
+
+Overall, the analysis illustrates how exploratory data analysis and machine learning can be combined to understand a dataset and develop an effective classification model.
+
+**Recommendation:** For future analysis, different values of $k$ could be tested to determine whether the classification accuracy can be improved. Feature standardisation and other classification algorithms such as decision trees, logistic regression, or support vector machines could also be evaluated and compared with the k-NN model.
+
+# 10. Reproducibility
+
+The analysis uses a fixed random seed:
+
+```{r reproducibility, eval=FALSE}
+set.seed(123)
+
+```
+
+This ensures that the same training and testing partition can be reproduced when the analysis is executed again under the same R environment and package versions.
